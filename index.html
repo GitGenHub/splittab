@@ -1,0 +1,1482 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SplitTab">
+  <title>SplitTab</title>
+  <style>
+    :root {
+      --bg:        #0d1117;
+      --surface:   #161b27;
+      --surface2:  #1e2538;
+      --border:    #2a3347;
+      --accent:    #E8845C;
+      --accent2:   #a78bfa;
+      --green:     #3ddc84;
+      --red:       #ff5f5f;
+      --text:      #dde2ee;
+      --text-muted:#6b7799;
+      --text-dim:  #8f9cc0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; max-width: 500px; margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 20px;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .header h1 {
+      font-size: 20px; font-weight: 800; letter-spacing: -0.5px;
+      background: linear-gradient(90deg, var(--accent), #f0a882);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .step-indicator { display: flex; gap: 6px; margin-top: 10px; }
+    .step-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--border); transition: all 0.25s;
+    }
+    .step-dot.active { background: var(--accent); width: 20px; border-radius: 3px; }
+    .step-dot.done   { background: var(--green); }
+
+    /* Layout */
+    .content { padding: 20px; }
+    .step { display: none; }
+    .step.active { display: block; }
+    h2 { font-size: 18px; font-weight: 700; margin-bottom: 16px; letter-spacing: -0.3px; }
+
+    /* Forms */
+    .form-group { margin-bottom: 12px; }
+    label {
+      display: block; font-size: 11px; font-weight: 700;
+      color: var(--text-muted); text-transform: uppercase;
+      letter-spacing: 0.8px; margin-bottom: 5px;
+    }
+    input[type="text"], input[type="number"] {
+      width: 100%; padding: 11px 13px;
+      border: 1px solid var(--border); border-radius: 10px;
+      font-size: 15px; background: var(--surface2);
+      color: var(--text); outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(232,132,92,0.12);
+    }
+    /* Select dropdowns */
+    select.mode-select {
+      width: 100%; padding: 11px 13px;
+      border: 1px solid var(--border); border-radius: 10px;
+      font-size: 15px; background: var(--surface2);
+      color: var(--text); outline: none; cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7799' stroke-width='2.5'%3e%3cpolyline points='6 9 12 15 18 9'/%3e%3c/svg%3e");
+      background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+      padding-right: 36px; margin-bottom: 10px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    select.mode-select:focus {
+      border-color: var(--accent); box-shadow: 0 0 0 3px rgba(232,132,92,0.12);
+    }
+    select.mode-select option { background: var(--surface2); color: var(--text); }
+
+    /* Tax info display */
+    .tax-info {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 10px 13px;
+      font-size: 14px; color: var(--text-dim); margin-bottom: 10px;
+    }
+    .tax-info strong { color: var(--text); }
+
+    /* Sessions */
+    .header-row { display: flex; justify-content: space-between; align-items: center; }
+    .sessions-btn {
+      font-size: 13px; font-weight: 700; color: var(--text-muted);
+      background: none; border: 1px solid var(--border);
+      border-radius: 8px; padding: 5px 10px; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .sessions-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.7); z-index: 200;
+      align-items: flex-end; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-sheet {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px 20px 0 0; padding: 20px;
+      width: 100%; max-width: 500px; max-height: 80vh;
+      overflow-y: auto;
+    }
+    .modal-title {
+      font-size: 17px; font-weight: 800; margin-bottom: 16px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-close {
+      background: none; border: none; color: var(--text-muted);
+      font-size: 22px; cursor: pointer; padding: 0; line-height: 1;
+    }
+    .session-save-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    .session-save-row input { flex: 1; }
+    .btn-save-session {
+      padding: 11px 16px; border-radius: 10px; border: none;
+      background: var(--accent); color: #0d1117;
+      font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .session-list { display: flex; flex-direction: column; gap: 8px; }
+    .session-item {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 14px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .session-info { flex: 1; }
+    .session-name { font-weight: 700; font-size: 15px; }
+    .session-date { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .session-load-btn {
+      background: none; border: 1px solid var(--border);
+      color: var(--text-dim); font-size: 13px; font-weight: 600;
+      padding: 6px 12px; border-radius: 8px; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .session-load-btn:hover { border-color: var(--green); color: var(--green); }
+    .session-del-btn {
+      background: none; border: none; color: var(--red);
+      font-size: 20px; cursor: pointer; opacity: 0.7; padding: 2px;
+    }
+    .session-empty { color: var(--text-muted); font-size: 14px; text-align: center; padding: 20px 0; }
+
+    /* Export */
+    .btn-export {
+      width: 100%; padding: 13px; border-radius: 12px;
+      border: 1.5px solid var(--accent2); background: transparent;
+      color: var(--accent2); font-size: 15px; font-weight: 700;
+      cursor: pointer; margin-bottom: 4px; transition: background 0.15s;
+    }
+    .btn-export:hover { background: rgba(167,139,250,0.08); }
+    .btn-export:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* Cards */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 12px;
+    }
+    .section-title {
+      font-size: 11px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px;
+    }
+    .sub-label {
+      font-size: 11px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.6px; margin: 14px 0 7px;
+    }
+    .two-col { display: flex; gap: 8px; }
+    .two-col .form-group { flex: 1; }
+
+    /* People */
+    .count-selector { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+    .count-btn {
+      width: 38px; height: 38px; border-radius: 50%; border: none;
+      background: var(--accent); color: #0d1117;
+      font-size: 20px; cursor: pointer; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.15s;
+    }
+    .count-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .count-display { font-size: 26px; font-weight: 800; min-width: 40px; text-align: center; }
+    .names-list { display: flex; flex-direction: column; gap: 10px; }
+    .name-row { display: flex; align-items: center; gap: 10px; }
+    /* Color picker badge */
+    .color-badge-wrap {
+      position: relative; width: 32px; height: 32px; flex-shrink: 0; cursor: pointer;
+    }
+    .color-badge-wrap input[type="color"] {
+      position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%;
+      cursor: pointer; border: none; padding: 0;
+    }
+    .name-badge {
+      width: 32px; height: 32px; border-radius: 50%;
+      color: #0d1117; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 12px; pointer-events: none;
+      transition: filter 0.15s;
+    }
+    .color-badge-wrap:hover .name-badge { filter: brightness(1.15); }
+
+    /* Bills */
+    .bill-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; margin-bottom: 12px; overflow: hidden;
+    }
+    .bill-header {
+      display: flex; align-items: center; padding: 14px 16px; gap: 10px; cursor: pointer;
+    }
+    .bill-header input[type="text"] {
+      flex: 1; border: none; padding: 0;
+      font-size: 16px; font-weight: 700; background: transparent;
+      color: var(--text); outline: none;
+    }
+    .bill-chevron { font-size: 14px; color: var(--text-muted); transition: transform 0.2s; user-select: none; }
+    .bill-chevron.open { transform: rotate(180deg); }
+    .bill-body { padding: 0 16px 16px; border-top: 1px solid var(--border); }
+
+    /* Items */
+    .item-block { margin-bottom: 10px; }
+    .item-row { display: flex; gap: 8px; margin-bottom: 6px; }
+    .item-row input[type="text"]   { flex: 1; }
+    .item-row input[type="number"] { width: 90px; }
+    .item-people { display: flex; flex-wrap: wrap; gap: 6px; }
+    .person-toggle {
+      padding: 5px 11px; border-radius: 20px;
+      border: 1.5px solid var(--border); background: transparent;
+      color: var(--text-dim); font-size: 13px; cursor: pointer;
+      font-weight: 600; transition: all 0.15s;
+    }
+    .person-toggle.selected {
+      border-color: var(--accent); background: rgba(232,132,92,0.15);
+      color: var(--accent);
+    }
+    .select-all-btn {
+      font-size: 12px; color: var(--accent); background: none; border: none;
+      cursor: pointer; margin-bottom: 6px; font-weight: 600;
+    }
+    .item-divider { border: none; border-top: 1px solid var(--border); margin: 12px 0; opacity: 0.5; }
+
+    /* Mode buttons */
+    .mode-group { display: flex; gap: 6px; margin-bottom: 10px; }
+    .mode-btn {
+      flex: 1; padding: 9px 4px; border-radius: 8px;
+      border: 1.5px solid var(--border); background: transparent;
+      color: var(--text-dim); font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s; text-align: center;
+    }
+    .mode-btn.active {
+      border-color: var(--accent); background: rgba(232,132,92,0.12);
+      color: var(--accent);
+    }
+
+    /* Payer */
+    .payer-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    .payer-btn {
+      padding: 6px 12px; border-radius: 20px;
+      border: 1.5px solid var(--border); background: transparent;
+      color: var(--text-dim); font-size: 13px; cursor: pointer;
+      font-weight: 600; transition: all 0.15s;
+    }
+    .payer-btn.selected {
+      border-color: var(--green); background: rgba(61,220,132,0.12);
+      color: var(--green);
+    }
+
+    /* Action buttons */
+    .add-btn {
+      width: 100%; padding: 13px;
+      border: 1.5px dashed var(--accent); border-radius: 12px;
+      background: transparent; color: var(--accent);
+      font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 4px;
+      transition: background 0.15s;
+    }
+    .add-btn:hover { background: rgba(232,132,92,0.07); }
+    .add-item-btn {
+      width: 100%; padding: 9px;
+      border: 1px dashed var(--border); border-radius: 8px;
+      background: transparent; color: var(--text-muted);
+      font-size: 14px; cursor: pointer; margin-top: 4px;
+    }
+    .remove-btn {
+      background: none; border: none; color: var(--red);
+      font-size: 22px; cursor: pointer; padding: 2px; line-height: 1; opacity: 0.7;
+      transition: opacity 0.15s;
+    }
+    .remove-btn:hover { opacity: 1; }
+
+    /* Results */
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px; margin-bottom: 16px;
+      position: relative; overflow: hidden;
+    }
+    .summary-card::before {
+      content: ''; position: absolute; top: -30px; right: -30px;
+      width: 120px; height: 120px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(232,132,92,0.15), transparent 70%);
+    }
+    .summary-label {
+      font-size: 11px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px;
+    }
+    .summary-total {
+      font-size: 38px; font-weight: 800; letter-spacing: -1px;
+      color: var(--accent); margin-bottom: 14px;
+    }
+    .summary-row {
+      display: flex; justify-content: space-between;
+      font-size: 14px; color: var(--text-dim); padding: 3px 0;
+    }
+
+    .results-section-title {
+      font-size: 13px; font-weight: 700; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.7px;
+      margin: 20px 0 10px;
+      display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; user-select: none;
+    }
+    .results-section-title:hover { color: var(--text-dim); }
+    .section-chevron { font-size: 13px; transition: transform 0.2s; margin-left: 6px; }
+    .section-chevron.collapsed { transform: rotate(-90deg); }
+    .add-group-btn {
+      font-size: 13px; color: var(--accent2); background: none;
+      border: none; cursor: pointer; font-weight: 700;
+    }
+
+    /* Person result */
+    .person-result {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; margin-bottom: 10px; overflow: hidden;
+    }
+    .person-result-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 16px; cursor: pointer;
+    }
+    .person-name-result { font-weight: 700; font-size: 16px; }
+    .person-total { font-size: 18px; font-weight: 800; color: var(--accent); }
+    .expand-icon {
+      font-size: 13px; color: var(--text-muted);
+      transition: transform 0.2s; margin-left: 8px;
+    }
+    .expand-icon.open { transform: rotate(180deg); }
+    .person-result-body { padding: 4px 16px 14px; border-top: 1px solid var(--border); }
+
+    .bill-block-label {
+      font-size: 11px; font-weight: 700; color: var(--accent2);
+      margin: 10px 0 5px; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .detail-row {
+      display: flex; justify-content: space-between;
+      font-size: 14px; padding: 3px 0; color: var(--text);
+    }
+    .detail-row.subtotal {
+      font-weight: 700; border-top: 1px solid var(--border);
+      margin-top: 5px; padding-top: 7px;
+    }
+    .detail-row.tax { color: var(--text-dim); }
+    .detail-row.tip { color: var(--text-dim); }
+
+    /* Groups */
+    .group-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
+    }
+    .group-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+    }
+    .group-total { font-size: 18px; font-weight: 800; color: var(--accent2); }
+    .gmember-btn {
+      padding: 5px 11px; border-radius: 20px;
+      border: 1.5px solid var(--border); background: transparent;
+      color: var(--text-dim); font-size: 13px; cursor: pointer;
+      font-weight: 600; transition: all 0.15s;
+    }
+    .gmember-btn.selected {
+      border-color: var(--accent2); background: rgba(167,139,250,0.15);
+      color: var(--accent2);
+    }
+    .gpayer-btn {
+      padding: 5px 11px; border-radius: 20px;
+      border: 1.5px solid var(--border); background: transparent;
+      color: var(--text-dim); font-size: 13px; cursor: pointer;
+      font-weight: 600; transition: all 0.15s;
+    }
+    .gpayer-btn.selected {
+      border-color: var(--green); background: rgba(61,220,132,0.12);
+      color: var(--green);
+    }
+
+    /* Transparency table */
+    .balance-table {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; overflow: hidden; margin-bottom: 10px;
+    }
+    .balance-table table { width: 100%; border-collapse: collapse; }
+    .balance-table th {
+      padding: 10px 14px; font-size: 11px; font-weight: 700;
+      color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px;
+      background: var(--surface2); text-align: right;
+    }
+    .balance-table th:first-child { text-align: left; }
+    .balance-table td {
+      padding: 11px 14px; font-size: 14px;
+      border-top: 1px solid var(--border); text-align: right; color: var(--text);
+    }
+    .balance-table td:first-child { text-align: left; font-weight: 600; }
+    .bal-positive { color: var(--green); font-weight: 700; }
+    .bal-negative { color: var(--accent); font-weight: 700; }
+    .bal-zero     { color: var(--text-muted); }
+    .balance-table tfoot td {
+      background: var(--surface2); font-weight: 700; font-size: 13px;
+    }
+    .tx-explain {
+      font-size: 12px; color: var(--text-muted);
+      padding: 10px 14px; border-top: 1px solid var(--border);
+      line-height: 1.5;
+    }
+
+    /* Settlement */
+    .settlement-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 4px 16px; margin-bottom: 10px;
+    }
+    .transaction {
+      display: flex; align-items: center; gap: 8px;
+      padding: 12px 0; border-bottom: 1px solid var(--border);
+    }
+    .transaction:last-child { border-bottom: none; }
+    .tx-from { font-weight: 700; font-size: 14px; }
+    .tx-arrow { color: var(--text-muted); font-size: 14px; }
+    .tx-to { font-weight: 700; font-size: 14px; color: var(--green); }
+    .tx-amount { margin-left: auto; font-weight: 800; color: var(--green); font-size: 16px; }
+    .no-settlement {
+      color: var(--green); font-size: 14px; font-weight: 600;
+      text-align: center; padding: 14px 0;
+    }
+
+    /* Nav */
+    .nav-buttons { display: flex; gap: 10px; margin-top: 24px; padding-bottom: 36px; }
+    .btn-back {
+      flex: 1; padding: 14px; border-radius: 12px;
+      border: 1.5px solid var(--border); background: transparent;
+      color: var(--text-dim); font-size: 16px; font-weight: 700; cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .btn-back:hover { border-color: var(--text-muted); }
+    .btn-next {
+      flex: 2; padding: 14px; border-radius: 12px; border: none;
+      background: var(--accent); color: #0d1117;
+      font-size: 16px; font-weight: 800; cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .btn-next:hover { opacity: 0.9; }
+    .btn-reset {
+      flex: 1; padding: 14px; border-radius: 12px;
+      border: 1.5px solid var(--red); background: transparent;
+      color: var(--red); font-size: 16px; font-weight: 700; cursor: pointer;
+    }
+    .error-msg { color: var(--red); font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-row">
+    <h1>SplitTab</h1>
+    <button class="sessions-btn" onclick="openSessions()">Sessions</button>
+  </div>
+  <div class="step-indicator" id="stepIndicator"></div>
+</div>
+
+<!-- Sessions modal -->
+<div class="modal-overlay" id="sessionModal" onclick="if(event.target===this)closeSessions()">
+  <div class="modal-sheet">
+    <div class="modal-title">
+      <span>Sessions sauvegardées</span>
+      <button class="modal-close" onclick="closeSessions()">×</button>
+    </div>
+    <div class="session-save-row">
+      <input type="text" id="sessionNameInput" placeholder="Nom de la session...">
+      <button class="btn-save-session" onclick="saveSession()">Sauvegarder</button>
+    </div>
+    <div class="session-list" id="sessionList"></div>
+  </div>
+</div>
+
+<div class="content">
+
+  <!-- STEP 1: People -->
+  <div class="step active" id="step1">
+    <h2>Qui est là ?</h2>
+    <div class="card">
+      <div class="section-title">Nombre de personnes</div>
+      <div class="count-selector">
+        <button class="count-btn" id="btnMinus" onclick="changePeopleCount(-1)">−</button>
+        <span class="count-display" id="countDisplay">2</span>
+        <button class="count-btn" id="btnPlus"  onclick="changePeopleCount(1)">+</button>
+      </div>
+      <div class="section-title">Noms</div>
+      <div class="names-list" id="namesList"></div>
+    </div>
+    <div class="nav-buttons">
+      <button class="btn-next" onclick="goToStep(2)">Factures →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: Bills -->
+  <div class="step" id="step2">
+    <h2>Factures</h2>
+    <div id="billsList"></div>
+    <button class="add-btn" onclick="addBill()">+ Ajouter une facture</button>
+    <div id="billError" class="error-msg" style="display:none">
+      Chaque facture doit avoir au moins un item valide (nom + prix + au moins une personne) et un payeur sélectionné.
+    </div>
+    <div class="nav-buttons">
+      <button class="btn-back" onclick="goToStep(1)">← Retour</button>
+      <button class="btn-next" onclick="goToStep(3)">Calculer →</button>
+    </div>
+  </div>
+
+  <!-- STEP 3: Results -->
+  <div class="step" id="step3">
+    <h2>Résultats</h2>
+    <div id="resultsContainer"></div>
+    <button class="btn-export" onclick="openReport()">Rapport détaillé</button>
+    <div class="nav-buttons">
+      <button class="btn-reset" onclick="reset()">Nouvelle session</button>
+      <button class="btn-back"  onclick="goToStep(2)">← Modifier</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── Palette & color helpers ────────────────────────────
+  const PALETTE = ['#60b4ff','#3ddc84','#f9a03f','#c77dff','#ff6b6b','#4ecdc4','#ffd60a','#a78bfa','#06d6a0','#ff9f43'];
+
+  function hexToRgba(hex, alpha) {
+    const r = parseInt(hex.slice(1,3),16);
+    const g = parseInt(hex.slice(3,5),16);
+    const b = parseInt(hex.slice(5,7),16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  // ── State ──────────────────────────────────────────────
+  let state = {
+    peopleCount: 2,
+    names: ['', ''],
+    colors: ['#60b4ff','#3ddc84'],
+    bills: [],
+    groups: [],
+    expandedPersons: new Set(),
+    collapsedSections: new Set(),
+    currentStep: 1
+  };
+
+  const STEPS = 3;
+
+  // ── Init ───────────────────────────────────────────────
+  renderStepIndicator();
+  renderNames();
+  addBill();
+
+  // ── Helpers ────────────────────────────────────────────
+  function esc(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function fmt(n) { return '$' + Math.abs(n).toFixed(2); }
+  function pname(i) { return state.names[i] || ('Personne ' + (i + 1)); }
+
+  // ── Step indicator ─────────────────────────────────────
+  function renderStepIndicator() {
+    const el = document.getElementById('stepIndicator');
+    el.innerHTML = '';
+    for (let i = 1; i <= STEPS; i++) {
+      const d = document.createElement('div');
+      d.className = 'step-dot' + (i === state.currentStep ? ' active' : i < state.currentStep ? ' done' : '');
+      el.appendChild(d);
+    }
+  }
+
+  // ── Navigation ─────────────────────────────────────────
+  function goToStep(n) {
+    if (n === 2 && !validateStep1()) return;
+    if (n === 3 && !validateStep2()) return;
+    document.getElementById('step' + state.currentStep).classList.remove('active');
+    state.currentStep = n;
+    document.getElementById('step' + n).classList.add('active');
+    renderStepIndicator();
+    if (n === 3) calculateAndRender();
+    window.scrollTo(0, 0);
+  }
+
+  // ── Step 1: People ─────────────────────────────────────
+  function changePeopleCount(delta) {
+    const n = state.peopleCount + delta;
+    if (n < 2 || n > 20) return;
+    state.peopleCount = n;
+    if (n > state.names.length) {
+      state.names.push('');
+      state.colors.push(PALETTE[(state.peopleCount - 1) % PALETTE.length]);
+    } else {
+      state.names = state.names.slice(0, n);
+      state.colors = state.colors.slice(0, n);
+    }
+    document.getElementById('countDisplay').textContent = n;
+    document.getElementById('btnMinus').disabled = n <= 2;
+    document.getElementById('btnPlus').disabled  = n >= 20;
+    renderNames();
+    syncBillPeople();
+  }
+
+  function renderNames() {
+    const list = document.getElementById('namesList');
+    list.innerHTML = '';
+    for (let i = 0; i < state.peopleCount; i++) {
+      const color = state.colors[i] || PALETTE[i % PALETTE.length];
+      const row = document.createElement('div');
+      row.className = 'name-row';
+      row.innerHTML = `
+        <label class="color-badge-wrap" title="Choisir une couleur">
+          <div class="name-badge" style="background:${color}">${i + 1}</div>
+          <input type="color" value="${color}"
+            oninput="state.colors[${i}]=this.value; renderNames(); syncBillPeople()">
+        </label>
+        <input type="text" placeholder="Personne ${i+1}" value="${esc(state.names[i]||'')}"
+          oninput="state.names[${i}]=this.value; syncBillPeople()">
+      `;
+      list.appendChild(row);
+    }
+  }
+
+  function validateStep1() {
+    for (let i = 0; i < state.peopleCount; i++)
+      if (!state.names[i]) state.names[i] = 'Personne ' + (i + 1);
+    renderNames();
+    return true;
+  }
+
+  // ── Step 2: Bills ──────────────────────────────────────
+  function makeBill(idx) {
+    return {
+      name: 'Facture ' + (idx + 1),
+      items: [{ name: '', price: '', people: [] }],
+      taxMode: 'qc',
+      tax1Name: 'Taxe 1', tax1Rate: 5,
+      tax2Name: '',        tax2Rate: 0,
+      tipMode: 'pct', tipPct: 15, tipAmt: 0,
+      payerIdx: 0,
+      expanded: true
+    };
+  }
+
+  function addBill() {
+    state.bills.push(makeBill(state.bills.length));
+    renderBills();
+  }
+
+  function removeBill(bi) { state.bills.splice(bi, 1); renderBills(); }
+
+  function toggleBill(bi) { state.bills[bi].expanded = !state.bills[bi].expanded; renderBills(); }
+
+  function addItem(bi) { state.bills[bi].items.push({ name:'', price:'', people:[] }); renderBills(); }
+
+  function removeItem(bi, ii) { state.bills[bi].items.splice(ii, 1); renderBills(); }
+
+  function togglePerson(bi, ii, pi) {
+    const p = state.bills[bi].items[ii].people;
+    const pos = p.indexOf(pi);
+    if (pos === -1) p.push(pi); else p.splice(pos, 1);
+    renderBills();
+  }
+
+  function toggleSelectAll(bi, ii) {
+    const item = state.bills[bi].items[ii];
+    const all = state.names.every((_, pi) => item.people.includes(pi));
+    item.people = all ? [] : state.names.map((_, pi) => pi);
+    renderBills();
+  }
+
+  function syncBillPeople() {
+    state.bills.forEach(bill => {
+      bill.items.forEach(item => {
+        item.people = item.people.filter(pi => pi < state.peopleCount);
+      });
+      if (bill.payerIdx >= state.peopleCount) bill.payerIdx = 0;
+    });
+    renderBills();
+  }
+
+  function renderBills() {
+    const list = document.getElementById('billsList');
+    list.innerHTML = '';
+
+    state.bills.forEach((bill, bi) => {
+      const card = document.createElement('div');
+      card.className = 'bill-card';
+
+      // Items HTML
+      const itemsHTML = bill.items.map((item, ii) => {
+        const allSel = state.names.every((_, pi) => item.people.includes(pi));
+        return `<div class="item-block">
+          <div class="item-row">
+            <input type="text" placeholder="Item" value="${esc(item.name)}"
+              oninput="state.bills[${bi}].items[${ii}].name=this.value">
+            <input type="number" placeholder="$" value="${esc(String(item.price))}" step="0.01" min="0"
+              oninput="state.bills[${bi}].items[${ii}].price=this.value">
+            ${bill.items.length > 1 ? `<button class="remove-btn" onclick="removeItem(${bi},${ii})">×</button>` : ''}
+          </div>
+          <button class="select-all-btn" onclick="toggleSelectAll(${bi},${ii})">
+            ${allSel ? 'Désélectionner tous' : 'Sélectionner tous'}
+          </button>
+          <div class="item-people">
+            ${state.names.map((nm, pi) => {
+              const color = state.colors[pi] || PALETTE[pi % PALETTE.length];
+              const isSelected = item.people.includes(pi);
+              const selectedStyle = isSelected
+                ? `border-color:${color};color:${color};background:${hexToRgba(color,0.15)}`
+                : '';
+              return `
+              <button class="person-toggle ${isSelected?'selected':''}"
+                style="${selectedStyle}"
+                onclick="togglePerson(${bi},${ii},${pi})">
+                ${esc(nm||'Personne '+(pi+1))}
+              </button>`;
+            }).join('')}
+          </div>
+          ${ii < bill.items.length-1 ? '<hr class="item-divider">' : ''}
+        </div>`;
+      }).join('');
+
+      // Tax detail HTML (shown below select)
+      let taxDetailHTML = '';
+      if (bill.taxMode === 'qc') {
+        taxDetailHTML = `<div class="tax-info">TPS <strong>5%</strong> + TVQ <strong>9.975%</strong> = <strong>14.975%</strong> total</div>`;
+      } else if (bill.taxMode === 'custom') {
+        taxDetailHTML = `
+          <div class="two-col" style="margin-bottom:8px">
+            <div class="form-group"><label>Taxe 1 — Nom</label>
+              <input type="text" value="${esc(bill.tax1Name)}"
+                oninput="state.bills[${bi}].tax1Name=this.value"></div>
+            <div class="form-group"><label>Taux (%)</label>
+              <input type="number" value="${bill.tax1Rate}" step="0.001" min="0"
+                oninput="state.bills[${bi}].tax1Rate=parseFloat(this.value)||0"></div>
+          </div>
+          <div class="two-col">
+            <div class="form-group"><label>Taxe 2 — Nom (optionnel)</label>
+              <input type="text" value="${esc(bill.tax2Name)}"
+                oninput="state.bills[${bi}].tax2Name=this.value"></div>
+            <div class="form-group"><label>Taux (%)</label>
+              <input type="number" value="${bill.tax2Rate}" step="0.001" min="0"
+                oninput="state.bills[${bi}].tax2Rate=parseFloat(this.value)||0"></div>
+          </div>`;
+      }
+
+      // Tip detail HTML
+      let tipDetailHTML = '';
+      if (bill.tipMode === 'pct') {
+        tipDetailHTML = `<div class="form-group"><label>Pourcentage (%)</label>
+          <input type="number" value="${bill.tipPct}" step="1" min="0"
+            oninput="state.bills[${bi}].tipPct=parseFloat(this.value)||0"></div>`;
+      } else if (bill.tipMode === 'amt') {
+        tipDetailHTML = `<div class="form-group"><label>Montant ($)</label>
+          <input type="number" value="${bill.tipAmt}" step="0.01" min="0"
+            oninput="state.bills[${bi}].tipAmt=parseFloat(this.value)||0"></div>`;
+      }
+
+      card.innerHTML = `
+        <div class="bill-header" onclick="toggleBill(${bi})">
+          <input type="text" value="${esc(bill.name)}"
+            onclick="event.stopPropagation()"
+            oninput="state.bills[${bi}].name=this.value">
+          <span class="bill-chevron ${bill.expanded?'open':''}">▾</span>
+          ${state.bills.length > 1
+            ? `<button class="remove-btn" onclick="event.stopPropagation();removeBill(${bi})">×</button>`
+            : ''}
+        </div>
+        ${bill.expanded ? `
+        <div class="bill-body">
+          <div class="sub-label">Items</div>
+          ${itemsHTML}
+          <button class="add-item-btn" onclick="addItem(${bi})">+ Ajouter un item</button>
+
+          <div class="sub-label">Qui a payé la facture ?</div>
+          <div class="payer-btns">
+            ${state.names.map((nm, pi) => `
+              <button class="payer-btn ${bill.payerIdx===pi?'selected':''}"
+                onclick="state.bills[${bi}].payerIdx=${pi}; renderBills()">
+                ${esc(nm||'Personne '+(pi+1))}
+              </button>`).join('')}
+          </div>
+
+          <div class="sub-label">Taxes</div>
+          <select class="mode-select" onchange="state.bills[${bi}].taxMode=this.value; renderBills()">
+            <option value="qc"     ${bill.taxMode==='qc'     ?'selected':''}>Québec (TPS + TVQ)</option>
+            <option value="custom" ${bill.taxMode==='custom' ?'selected':''}>Personnalisé</option>
+            <option value="none"   ${bill.taxMode==='none'   ?'selected':''}>Aucune</option>
+          </select>
+          ${taxDetailHTML}
+
+          <div class="sub-label">Pourboire</div>
+          <select class="mode-select" onchange="state.bills[${bi}].tipMode=this.value; renderBills()">
+            <option value="pct"  ${bill.tipMode==='pct'  ?'selected':''}>Pourcentage (%)</option>
+            <option value="amt"  ${bill.tipMode==='amt'  ?'selected':''}>Montant fixe ($)</option>
+            <option value="none" ${bill.tipMode==='none' ?'selected':''}>Aucun</option>
+          </select>
+          ${tipDetailHTML}
+        </div>` : ''}
+      `;
+      list.appendChild(card);
+    });
+  }
+
+  function validateStep2() {
+    const err = document.getElementById('billError');
+    const ok = state.bills.length > 0 && state.bills.every(b =>
+      b.items.length > 0 &&
+      b.items.every(it => it.name.trim() !== '' && parseFloat(it.price) > 0 && it.people.length > 0)
+    );
+    err.style.display = ok ? 'none' : 'block';
+    return ok;
+  }
+
+  // ── Compute ────────────────────────────────────────────
+  function computeBill(bill) {
+    const shares = new Array(state.peopleCount).fill(0);
+    bill.items.forEach(item => {
+      const price = parseFloat(item.price) || 0;
+      const split = price / item.people.length;
+      item.people.forEach(pi => { shares[pi] += split; });
+    });
+
+    const subtotal = shares.reduce((a,b) => a+b, 0);
+
+    let taxes = [];
+    if (bill.taxMode === 'qc') {
+      taxes = [{ name:'TPS', rate:5/100 }, { name:'TVQ', rate:9.975/100 }];
+    } else if (bill.taxMode === 'custom') {
+      if (bill.tax1Rate > 0) taxes.push({ name: bill.tax1Name||'Taxe 1', rate: bill.tax1Rate/100 });
+      if (bill.tax2Rate > 0) taxes.push({ name: bill.tax2Name||'Taxe 2', rate: bill.tax2Rate/100 });
+    }
+
+    const totalTaxRate  = taxes.reduce((a,t) => a + t.rate, 0);
+    const taxShares     = shares.map(s => s * totalTaxRate);
+    const taxBreakdown  = taxes.map(t => ({ name: t.name, perPerson: shares.map(s => s * t.rate) }));
+    const billTaxTotal  = subtotal * totalTaxRate;
+
+    let tipTotal = 0;
+    if (bill.tipMode === 'pct') tipTotal = subtotal * (bill.tipPct / 100);
+    else if (bill.tipMode === 'amt') tipTotal = bill.tipAmt || 0;
+
+    const tipShares  = shares.map(s => subtotal > 0 ? tipTotal * (s / subtotal) : 0);
+    const totals     = shares.map((s,i) => s + taxShares[i] + tipShares[i]);
+    const billTotal  = totals.reduce((a,b) => a+b, 0);
+
+    return { shares, taxShares, tipShares, totals, taxBreakdown, subtotal, billTaxTotal, tipTotal, billTotal };
+  }
+
+  // ── Settlement algorithm ───────────────────────────────
+  function settle(balances, nameOf) {
+    const pos = [], neg = [];
+    balances.forEach((b,i) => {
+      if (b >  0.005) pos.push({ i, amt: b });
+      if (b < -0.005) neg.push({ i, amt: -b });
+    });
+    pos.sort((a,b) => b.amt - a.amt);
+    neg.sort((a,b) => b.amt - a.amt);
+
+    const tx = [];
+    while (pos.length && neg.length) {
+      const cr = pos[0], db = neg[0];
+      const amt = Math.min(cr.amt, db.amt);
+      tx.push({ from: nameOf(db.i), to: nameOf(cr.i), amt });
+      cr.amt -= amt; db.amt -= amt;
+      if (cr.amt < 0.005) pos.shift();
+      if (db.amt < 0.005) neg.shift();
+    }
+    return tx;
+  }
+
+  // ── Render Results ─────────────────────────────────────
+  function calculateAndRender() {
+    const billData = state.bills.map(b => computeBill(b));
+
+    const grandSubtotal = billData.reduce((a,bd) => a + bd.subtotal,    0);
+    const grandTaxes    = billData.reduce((a,bd) => a + bd.billTaxTotal, 0);
+    const grandTip      = billData.reduce((a,bd) => a + bd.tipTotal,     0);
+    const grandTotal    = billData.reduce((a,bd) => a + bd.billTotal,    0);
+
+    // Base balances: payer is credited everyone else's share
+    const balances = new Array(state.peopleCount).fill(0);
+    state.bills.forEach((bill, bi) => {
+      const bd = billData[bi];
+      bd.totals.forEach((tot, pi) => {
+        if (pi === bill.payerIdx) balances[pi] += bd.billTotal - tot;
+        else                      balances[pi] -= tot;
+      });
+    });
+
+    const container = document.getElementById('resultsContainer');
+    container.innerHTML = '';
+
+    // ── Summary ──────────────────────────────────────────
+    const summary = document.createElement('div');
+    summary.className = 'summary-card';
+    summary.innerHTML = `
+      <div class="summary-label">Total de la session</div>
+      <div class="summary-total">${fmt(grandTotal)}</div>
+      <div class="summary-row"><span>Sous-total</span><span>${fmt(grandSubtotal)}</span></div>
+      <div class="summary-row"><span>Taxes</span><span>${fmt(grandTaxes)}</span></div>
+      <div class="summary-row"><span>Pourboire(s)</span><span>${fmt(grandTip)}</span></div>
+    `;
+    container.appendChild(summary);
+
+    // ── Per Person ───────────────────────────────────────
+    const secPersonCollapsed = state.collapsedSections.has('personne');
+    const personTitle = document.createElement('div');
+    personTitle.className = 'results-section-title';
+    personTitle.innerHTML = `<span>Par personne</span><span class="section-chevron ${secPersonCollapsed?'collapsed':''}">▾</span>`;
+    personTitle.onclick = () => toggleSection('personne');
+    container.appendChild(personTitle);
+
+    if (!secPersonCollapsed) state.names.forEach((name, pi) => {
+      const color = state.colors[pi] || PALETTE[pi % PALETTE.length];
+      const personTotal = billData.reduce((a,bd) => a + bd.totals[pi], 0);
+      const expanded    = state.expandedPersons.has(pi);
+
+      let detailHTML = '';
+      state.bills.forEach((bill, bi) => {
+        const bd = billData[bi];
+        if (bd.totals[pi] === 0) return;
+
+        const billLabel = state.bills.length > 1
+          ? `<div class="bill-block-label">${esc(bill.name)}</div>` : '';
+
+        const itemRows = bill.items
+          .filter(it => it.people.includes(pi))
+          .map(it => {
+            const share = (parseFloat(it.price)||0) / it.people.length;
+            return `<div class="detail-row">
+              <span>${esc(it.name)}${it.people.length>1?' (÷'+it.people.length+')':''}</span>
+              <span>${fmt(share)}</span></div>`;
+          }).join('');
+
+        const taxRows = bd.taxBreakdown.map(t =>
+          `<div class="detail-row tax"><span>${esc(t.name)}</span><span>${fmt(t.perPerson[pi])}</span></div>`
+        ).join('');
+
+        const tipRow = bd.tipShares[pi] > 0.005
+          ? `<div class="detail-row tip">
+              <span>Pourboire${bill.tipMode==='pct'?' ('+bill.tipPct+'%)':''}</span>
+              <span>${fmt(bd.tipShares[pi])}</span></div>` : '';
+
+        detailHTML += billLabel + itemRows +
+          `<div class="detail-row subtotal"><span>Sous-total</span><span>${fmt(bd.shares[pi])}</span></div>` +
+          taxRows + tipRow;
+      });
+
+      const card = document.createElement('div');
+      card.className = 'person-result';
+      card.style.borderLeft = `3px solid ${color}`;
+      card.innerHTML = `
+        <div class="person-result-header" onclick="togglePersonExpand(${pi})">
+          <span class="person-name-result">${esc(name)}</span>
+          <div style="display:flex;align-items:center">
+            <span class="person-total" style="color:${color}">${fmt(personTotal)}</span>
+            <span class="expand-icon ${expanded?'open':''}">▾</span>
+          </div>
+        </div>
+        ${expanded ? `<div class="person-result-body">${detailHTML}</div>` : ''}
+      `;
+      container.appendChild(card);
+    });
+
+    // ── Groups ───────────────────────────────────────────
+    const secGroupCollapsed = state.collapsedSections.has('groupes');
+    const groupTitle = document.createElement('div');
+    groupTitle.className = 'results-section-title';
+    groupTitle.innerHTML = `
+      <span style="display:flex;align-items:center;gap:6px">
+        <span>Groupes</span>
+        <span class="section-chevron ${secGroupCollapsed?'collapsed':''}">▾</span>
+      </span>
+      <button class="add-group-btn" onclick="event.stopPropagation();addGroup()">+ Ajouter</button>`;
+    groupTitle.onclick = () => toggleSection('groupes');
+    container.appendChild(groupTitle);
+
+    if (!secGroupCollapsed) state.groups.forEach((group, gi) => {
+      const groupTotal = group.members.reduce(
+        (a, pi) => a + billData.reduce((b, bd) => b + bd.totals[pi], 0), 0
+      );
+
+      const card = document.createElement('div');
+      card.className = 'group-card';
+      card.innerHTML = `
+        <div class="group-header">
+          <span style="font-weight:600">Groupe ${gi+1}</span>
+          <div style="display:flex;align-items:center;gap:10px">
+            ${group.members.length > 0 ? `<span class="group-total">${fmt(groupTotal)}</span>` : ''}
+            <button class="remove-btn" onclick="removeGroup(${gi})">×</button>
+          </div>
+        </div>
+        <div class="sub-label">Membres</div>
+        <div class="group-members">
+          ${state.names.map((nm, pi) => `
+            <button class="gmember-btn ${group.members.includes(pi)?'selected':''}"
+              onclick="toggleGroupMember(${gi},${pi})">
+              ${esc(nm)}
+            </button>`).join('')}
+        </div>
+        ${group.members.length > 1 ? `
+          <div class="sub-label" style="margin-top:10px">Qui paie pour le groupe ?</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            ${group.members.map(pi => `
+              <button class="gpayer-btn ${group.payerIdx===pi?'selected':''}"
+                onclick="setGroupPayer(${gi},${pi})">
+                ${esc(state.names[pi])}
+              </button>`).join('')}
+          </div>` : ''}
+      `;
+      container.appendChild(card);
+    });
+
+    // ── Soldes table ─────────────────────────────────────
+    const secSoldesCollapsed = state.collapsedSections.has('soldes');
+    const transpTitle = document.createElement('div');
+    transpTitle.className = 'results-section-title';
+    transpTitle.innerHTML = `<span>Soldes</span><span class="section-chevron ${secSoldesCollapsed?'collapsed':''}">▾</span>`;
+    transpTitle.onclick = () => toggleSection('soldes');
+    container.appendChild(transpTitle);
+
+    if (!secSoldesCollapsed) { // Per-person: consumed vs advanced
+    const consumed = new Array(state.peopleCount).fill(0);
+    const advanced = new Array(state.peopleCount).fill(0);
+    state.bills.forEach((bill, bi) => {
+      const bd = billData[bi];
+      bd.totals.forEach((tot, pi) => { consumed[pi] += tot; });
+      advanced[bill.payerIdx] += bd.billTotal;
+    });
+
+    const tableEl = document.createElement('div');
+    tableEl.className = 'balance-table';
+
+    const rows = state.names.map((name, pi) => {
+      const bal = advanced[pi] - consumed[pi];
+      const balClass = bal > 0.005 ? 'bal-positive' : bal < -0.005 ? 'bal-negative' : 'bal-zero';
+      const balLabel = bal > 0.005
+        ? `+${fmt(bal)} <span style="font-size:11px;font-weight:500">à recevoir</span>`
+        : bal < -0.005
+        ? `−${fmt(bal)} <span style="font-size:11px;font-weight:500">à payer</span>`
+        : `<span class="bal-zero">—</span>`;
+      return `<tr>
+        <td>${esc(name)}</td>
+        <td>${fmt(consumed[pi])}</td>
+        <td>${advanced[pi] > 0 ? fmt(advanced[pi]) : '<span class="bal-zero">—</span>'}</td>
+        <td class="${balClass}">${balLabel}</td>
+      </tr>`;
+    }).join('');
+
+    tableEl.innerHTML = `
+      <table>
+        <thead><tr>
+          <th>Personne</th>
+          <th>Consommé</th>
+          <th>A avancé</th>
+          <th>Solde</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="tx-explain">
+        Le solde = montant avancé − montant consommé.<br>
+        Positif → à recevoir &nbsp;·&nbsp; Négatif → à rembourser
+      </div>
+    `;
+    container.appendChild(tableEl);
+    } // end secSoldesCollapsed
+
+    // ── Settlement ───────────────────────────────────────
+    const secSettlCollapsed = state.collapsedSections.has('reglement');
+    const settlTitle = document.createElement('div');
+    settlTitle.className = 'results-section-title';
+    settlTitle.innerHTML = `<span>Règlement</span><span class="section-chevron ${secSettlCollapsed?'collapsed':''}">▾</span>`;
+    settlTitle.onclick = () => toggleSection('reglement');
+    container.appendChild(settlTitle);
+
+    if (!secSettlCollapsed) { // Merge group balances
+    const merged = [...balances];
+    state.groups.forEach(group => {
+      if (group.members.length < 2 || group.payerIdx === null) return;
+      group.members.forEach(pi => {
+        if (pi !== group.payerIdx) {
+          merged[group.payerIdx] += merged[pi];
+          merged[pi] = 0;
+        }
+      });
+    });
+
+    const nameOf = i => {
+      const g = state.groups.find(gr => gr.payerIdx === i && gr.members.length > 1);
+      return g
+        ? g.members.map(pi => state.names[pi]||'Personne '+(pi+1)).join(' & ')
+        : pname(i);
+    };
+
+    const txList = settle(merged, nameOf);
+    const settlCard = document.createElement('div');
+    settlCard.className = 'settlement-card';
+    settlCard.innerHTML = txList.length === 0
+      ? `<div class="no-settlement">Aucun règlement nécessaire ✓</div>`
+      : txList.map(t => `
+          <div class="transaction">
+            <span class="tx-from">${esc(t.from)}</span>
+            <span class="tx-arrow">→</span>
+            <span class="tx-to">${esc(t.to)}</span>
+            <span class="tx-amount">${fmt(t.amt)}</span>
+          </div>`).join('');
+    container.appendChild(settlCard);
+    } // end secSettlCollapsed
+  }
+
+  // ── Section collapse ───────────────────────────────────
+  function toggleSection(key) {
+    if (state.collapsedSections.has(key)) state.collapsedSections.delete(key);
+    else state.collapsedSections.add(key);
+    calculateAndRender();
+  }
+
+  // ── Toggle person expand ───────────────────────────────
+  function togglePersonExpand(pi) {
+    if (state.expandedPersons.has(pi)) state.expandedPersons.delete(pi);
+    else state.expandedPersons.add(pi);
+    calculateAndRender();
+  }
+
+  // ── Groups ─────────────────────────────────────────────
+  function addGroup() {
+    state.groups.push({ members: [], payerIdx: null });
+    calculateAndRender();
+  }
+
+  function removeGroup(gi) {
+    state.groups.splice(gi, 1);
+    calculateAndRender();
+  }
+
+  function toggleGroupMember(gi, pi) {
+    const g = state.groups[gi];
+    const pos = g.members.indexOf(pi);
+    if (pos === -1) {
+      g.members.push(pi);
+      if (g.payerIdx === null) g.payerIdx = pi;
+    } else {
+      g.members.splice(pos, 1);
+      if (g.payerIdx === pi) g.payerIdx = g.members[0] ?? null;
+    }
+    calculateAndRender();
+  }
+
+  function setGroupPayer(gi, pi) {
+    state.groups[gi].payerIdx = pi;
+    calculateAndRender();
+  }
+
+  // ── Sessions ───────────────────────────────────────────
+  const SESSION_KEY = 'splittab_sessions';
+
+  function getSessions() {
+    try { return JSON.parse(localStorage.getItem(SESSION_KEY)) || []; }
+    catch { return []; }
+  }
+
+  function openSessions() {
+    renderSessionList();
+    document.getElementById('sessionModal').classList.add('open');
+  }
+
+  function closeSessions() {
+    document.getElementById('sessionModal').classList.remove('open');
+  }
+
+  function renderSessionList() {
+    const sessions = getSessions();
+    const list = document.getElementById('sessionList');
+    if (sessions.length === 0) {
+      list.innerHTML = `<div class="session-empty">Aucune session sauvegardée</div>`;
+      return;
+    }
+    list.innerHTML = sessions.map((s, i) => `
+      <div class="session-item">
+        <div class="session-info">
+          <div class="session-name">${esc(s.name)}</div>
+          <div class="session-date">${s.date}</div>
+        </div>
+        <button class="session-load-btn" onclick="loadSession(${i})">Charger</button>
+        <button class="session-del-btn" onclick="deleteSession(${i})">×</button>
+      </div>`).join('');
+  }
+
+  function saveSession() {
+    const nameEl = document.getElementById('sessionNameInput');
+    const name = nameEl.value.trim() || ('Session ' + new Date().toLocaleDateString('fr-CA'));
+    const sessions = getSessions();
+    const snapshot = JSON.parse(JSON.stringify(state, (k, v) => v instanceof Set ? [...v] : v));
+    sessions.unshift({
+      name,
+      date: new Date().toLocaleString('fr-CA', { dateStyle:'short', timeStyle:'short' }),
+      snapshot
+    });
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sessions));
+    nameEl.value = '';
+    renderSessionList();
+  }
+
+  function loadSession(i) {
+    const sessions = getSessions();
+    const s = sessions[i];
+    if (!s) return;
+    document.getElementById('step' + state.currentStep).classList.remove('active');
+    state = s.snapshot;
+    state.expandedPersons = new Set(state.expandedPersons || []);
+    state.groups = state.groups || [];
+    
+    state.collapsedSections = new Set(state.collapsedSections || []);
+    state.currentStep = 1;
+    document.getElementById('step1').classList.add('active');
+    renderStepIndicator();
+    renderNames();
+    renderBills();
+    closeSessions();
+    window.scrollTo(0, 0);
+  }
+
+  function deleteSession(i) {
+    const sessions = getSessions();
+    sessions.splice(i, 1);
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sessions));
+    renderSessionList();
+  }
+
+  // ── Rapport HTML ────────────────────────────────────────
+  function openReport() {
+    const billData = state.bills.map(b => computeBill(b));
+    const grandSubtotal = billData.reduce((a,bd) => a + bd.subtotal,    0);
+    const grandTaxes    = billData.reduce((a,bd) => a + bd.billTaxTotal, 0);
+    const grandTip      = billData.reduce((a,bd) => a + bd.tipTotal,     0);
+    const grandTotal    = billData.reduce((a,bd) => a + bd.billTotal,    0);
+
+    const balances = new Array(state.peopleCount).fill(0);
+    state.bills.forEach((bill, bi) => {
+      billData[bi].totals.forEach((tot, pi) => {
+        if (pi === bill.payerIdx) balances[pi] += billData[bi].billTotal - tot;
+        else balances[pi] -= tot;
+      });
+    });
+
+    const consumed = new Array(state.peopleCount).fill(0);
+    const advanced = new Array(state.peopleCount).fill(0);
+    state.bills.forEach((bill, bi) => {
+      billData[bi].totals.forEach((tot, pi) => { consumed[pi] += tot; });
+      advanced[bill.payerIdx] += billData[bi].billTotal;
+    });
+
+    const merged = [...balances];
+    state.groups.forEach(group => {
+      if (group.members.length < 2 || group.payerIdx === null) return;
+      group.members.forEach(pi => {
+        if (pi !== group.payerIdx) { merged[group.payerIdx] += merged[pi]; merged[pi] = 0; }
+      });
+    });
+    const nameOf = i => {
+      const g = state.groups.find(gr => gr.payerIdx === i && gr.members.length > 1);
+      return g ? g.members.map(pi => pname(pi)).join(' & ') : pname(i);
+    };
+    const txList = settle(merged, nameOf);
+    const date = new Date().toLocaleString('fr-CA', { dateStyle:'full', timeStyle:'short' });
+
+    // Color helpers for report
+    const rColorByName = {};
+    state.names.forEach((nm, pi) => { rColorByName[nm] = state.colors[pi] || PALETTE[pi % PALETTE.length]; });
+    const rNameSpan = (nm, bold = true) => {
+      const c = rColorByName[nm] || '#0d1117';
+      return bold ? `<strong style="color:${c}">${esc(nm)}</strong>` : `<span style="color:${c};font-weight:600">${esc(nm)}</span>`;
+    };
+
+    // ── Build bill sections ──────────────────────────────
+    const billSections = state.bills.map((bill, bi) => {
+      const bd = billData[bi];
+      const taxLabel = bill.taxMode === 'qc' ? 'TPS + TVQ (14.975%)' :
+                       bill.taxMode === 'custom' ? 'Taxes personnalisées' : null;
+      const tipLabel = bill.tipMode === 'pct' ? `Pourboire (${bill.tipPct}%)` :
+                       bill.tipMode === 'amt' ? 'Pourboire (montant fixe)' : null;
+      const itemRows = bill.items.map(it => {
+        const price = parseFloat(it.price) || 0;
+        const share = price / it.people.length;
+        const coloredNames = it.people.map(pi => rNameSpan(pname(pi), false)).join('<span style="color:#8892b0"> · </span>');
+        return `<tr>
+          <td>${esc(it.name)}</td>
+          <td class="small">${coloredNames}</td>
+          <td>${it.people.length > 1 ? '÷' + it.people.length : '—'}</td>
+          <td>${fmt(price)}</td>
+          <td>${it.people.length > 1 ? fmt(share) : '—'}</td>
+        </tr>`;
+      }).join('');
+      return `
+        <div class="card">
+          <div class="card-head">
+            <span>${esc(bill.name)}</span>
+            <span class="muted small">Payé par ${rNameSpan(pname(bill.payerIdx))}</span>
+          </div>
+          <table>
+            <thead><tr>
+              <th>Item</th><th>Partagé entre</th><th>Div.</th><th>Total</th><th>/ pers.</th>
+            </tr></thead>
+            <tbody>
+              ${itemRows}
+              <tr class="subtotal-row"><td colspan="3">Sous-total</td><td colspan="2">${fmt(bd.subtotal)}</td></tr>
+              ${taxLabel ? `<tr class="muted-row"><td colspan="3">${taxLabel}</td><td colspan="2">${fmt(bd.billTaxTotal)}</td></tr>` : ''}
+              ${tipLabel ? `<tr class="muted-row"><td colspan="3">${tipLabel}</td><td colspan="2">${fmt(bd.tipTotal)}</td></tr>` : ''}
+              <tr class="total-row"><td colspan="3">Total facture</td><td colspan="2">${fmt(bd.billTotal)}</td></tr>
+            </tbody>
+          </table>
+        </div>`;
+    }).join('');
+
+    // ── Transparency table ───────────────────────────────
+    const transpRows = state.names.map((name, pi) => {
+      const bal = advanced[pi] - consumed[pi];
+      const cls = bal > 0.005 ? 'pos' : bal < -0.005 ? 'neg' : 'zero';
+      const balStr = bal > 0.005 ? '+' + fmt(bal) + ' à recevoir'
+                   : bal < -0.005 ? '−' + fmt(bal) + ' à rembourser' : '—';
+      const personColor = state.colors[pi] || PALETTE[pi % PALETTE.length];
+      return `<tr>
+        <td style="color:${personColor};font-weight:700">${esc(name)}</td>
+        <td>${fmt(consumed[pi])}</td>
+        <td>${advanced[pi] > 0.005 ? fmt(advanced[pi]) : '<span class="zero">—</span>'}</td>
+        <td class="${cls}">${balStr}</td>
+      </tr>`;
+    }).join('');
+
+    // ── Settlement rows ──────────────────────────────────
+    const settlRows = txList.length === 0
+      ? `<tr><td colspan="4" class="no-tx">Aucun règlement nécessaire ✓</td></tr>`
+      : txList.map(t => `<tr>
+          <td>${rNameSpan(t.from)}</td>
+          <td class="arrow">→</td>
+          <td>${rNameSpan(t.to)}</td>
+          <td class="pos amount">${fmt(t.amt)}</td>
+        </tr>`).join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SplitTab — Rapport</title>
+  <style>
+    @page{margin:0.6cm 0.8cm;size:portrait}
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#eef1f8;color:#0d1117;padding:16px;max-width:720px;margin:0 auto;font-size:12px}
+    .report-header{text-align:center;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #cdd3e8}
+    .report-title{font-size:22px;font-weight:800;color:#E8845C;letter-spacing:-1px;margin-bottom:2px}
+    .report-date{font-size:11px;color:#4a5070}
+    h2{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#4a5070;margin:12px 0 6px;padding-bottom:4px;border-bottom:2px solid #cdd3e8}
+    .card{background:#fff;border-radius:8px;border:1px solid #cdd3e8;overflow:hidden;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,0.05);page-break-inside:avoid}
+    .card-head{background:#e4e9f5;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:12px;color:#0d1117}
+    table{width:100%;border-collapse:collapse;font-size:12px}
+    th{padding:5px 8px;background:#eef1f8;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:#4a5070;text-align:right;border-bottom:1px solid #cdd3e8}
+    th:first-child{text-align:left}
+    td{padding:5px 8px;border-bottom:1px solid #e4e8f2;text-align:right;color:#0d1117}
+    td:first-child{text-align:left}
+    tr:last-child td{border-bottom:none}
+    .subtotal-row td{font-weight:700;border-top:1px solid #cdd3e8;background:#f5f7fc}
+    .total-row td{font-weight:800;font-size:12px;background:#e4e9f5;border-top:2px solid #b8c0d8;color:#0d1117}
+    .muted-row td{color:#4a5070;font-size:11px}
+    .muted{color:#4a5070}
+    .small{font-size:11px}
+    .pos{color:#1a7d45;font-weight:700}
+    .neg{color:#c0532a;font-weight:700}
+    .zero{color:#8892b0}
+    .arrow{text-align:center !important;color:#8892b0}
+    .amount{font-size:13px}
+    .no-tx{text-align:center;padding:10px;color:#1a7d45;font-weight:600}
+    .summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+    .summary-box{background:#fff;border:1px solid #cdd3e8;border-radius:8px;padding:10px;text-align:center}
+    .summary-box-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:#4a5070;margin-bottom:3px}
+    .summary-box-value{font-size:18px;font-weight:800;color:#0d1117}
+    .summary-box-value.accent{color:#E8845C}
+    .summary-box-value.green{color:#1a7d45}
+    .print-btn{display:block;margin:0 auto 16px;padding:10px 24px;background:#E8845C;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer}
+    @media print{
+      .print-btn{display:none}
+      body{background:#fff;padding:0;font-size:12px}
+      .card{box-shadow:none;border-color:#ccc}
+    }
+  </style>
+</head>
+<body>
+  <div class="report-header">
+    <div class="report-title">SplitTab</div>
+    <div class="report-date">${date}</div>
+  </div>
+
+  <button class="print-btn no-print" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+
+  <h2>Résumé</h2>
+  <div class="summary-grid">
+    <div class="summary-box">
+      <div class="summary-box-label">Total</div>
+      <div class="summary-box-value accent">${fmt(grandTotal)}</div>
+    </div>
+    <div class="summary-box">
+      <div class="summary-box-label">Taxes</div>
+      <div class="summary-box-value">${fmt(grandTaxes)}</div>
+    </div>
+    <div class="summary-box">
+      <div class="summary-box-label">Pourboire</div>
+      <div class="summary-box-value">${fmt(grandTip)}</div>
+    </div>
+  </div>
+
+  <h2>Détail par facture</h2>
+  ${billSections}
+
+  <h2>Soldes nets</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>Personne</th><th>Consommé</th><th>A avancé</th><th>Solde</th></tr></thead>
+      <tbody>${transpRows}</tbody>
+    </table>
+  </div>
+
+  <h2>Règlement — Transactions à effectuer</h2>
+  <div class="card">
+    <table><tbody>${settlRows}</tbody></table>
+  </div>
+
+  <div style="text-align:center;font-size:12px;color:#aeaeb2;margin-top:28px;padding-bottom:20px">Généré par SplitTab</div>
+</body>
+</html>`;
+
+    const w = window.open('', '_blank');
+    w.document.write(html);
+    w.document.close();
+  }
+
+  // ── Reset ──────────────────────────────────────────────
+  function reset() {
+    document.getElementById('step' + state.currentStep).classList.remove('active');
+    state = {
+      peopleCount: 2, names: ['',''],
+      colors: ['#60b4ff','#3ddc84'],
+      bills: [], groups: [],
+      expandedPersons: new Set(),
+      collapsedSections: new Set(),
+      currentStep: 1
+    };
+    document.getElementById('step1').classList.add('active');
+    renderStepIndicator();
+    renderNames();
+    addBill();
+    window.scrollTo(0, 0);
+  }
+</script>
+</body>
+</html>
